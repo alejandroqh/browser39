@@ -63,15 +63,31 @@ pub fn detect_client_redirect(html: &str, base_url: &str) -> Option<String> {
 /// Accepts formats like `"5;url=https://example.com"` or `"0; URL=..."`.
 fn parse_meta_refresh(content: &str) -> Option<String> {
     let lower = content.to_ascii_lowercase();
-    let url_pos = lower.find("url=")?;
-    let url_part = content[url_pos + 4..].trim();
-    let url = url_part
+    let idx = lower.find("url")?;
+    let after_url = content[idx + 3..].trim_start();
+    let rest = after_url.strip_prefix('=')?.trim();
+    let url = rest
         .trim_start_matches(['\'', '"'])
-        .trim_end_matches(['\'', '"']);
+        .trim_end_matches(['\'', '"'])
+        .trim();
     if url.is_empty() {
         None
     } else {
         Some(url.to_string())
+    }
+}
+
+#[cfg(test)]
+mod refresh_tests {
+    use super::parse_meta_refresh;
+
+    #[test]
+    fn accepts_whitespace_around_refresh_equals() {
+        for content in ["0; URL = /next", "3;url\t=\t'/next'", "1;URL=/next"] {
+            assert_eq!(parse_meta_refresh(content).as_deref(), Some("/next"));
+        }
+        assert_eq!(parse_meta_refresh("0; URL = ''"), None);
+        assert_eq!(parse_meta_refresh("0; URL /next"), None);
     }
 }
 
